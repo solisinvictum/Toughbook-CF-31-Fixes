@@ -1,0 +1,4 @@
+# Allow members of the "video" group to change the backlight brightness
+# (needed by brightnessctl.sh). Install to /etc/udev/rules.d/ and add your
+# user to the video group: sudo usermod -aG video $USER
+ACTION=="add", SUBSYSTEM=="backlight", RUN+="/bin/chgrp video /sys/class/backlight/%k/brightness", RUN+="/bin/chmod g+w /sys/class/backlight/%k/brightness"

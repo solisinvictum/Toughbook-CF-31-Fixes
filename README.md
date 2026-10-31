@@ -1,15 +1,79 @@
 # Toughbook-CF-31-Fixes
-Various Fixes for the Panasonic Toughbook CF-31 to fix some Issues on Linux.
+Various Fixes for the Panasonic Toughbook CF-31 (and CF-30) to fix some Issues on Linux.
 
-This repository contains 3 fixes for the Panasonic Toughbook CF-31, which were necessary to perfect the Linux experience on this device.
+This repository contains 3 fixes that were necessary to perfect the Linux experience on this device.
 
-These are simple bash scripts, and the audio fix in particular could certainly be fixed more elegantly directly via Pipewire or Pulseaudio. However, I had no success implementing this 100% reliably as different versions of Pipewire (from Debian and Arch for example) seem to act differently. 
+These are simple bash scripts, and the audio fix in particular could certainly be fixed more elegantly directly via Pipewire or Pulseaudio. However, I had no success implementing this 100% reliably as different versions of Pipewire (from Debian and Arch for example) seem to act differently.
 
-Two fixes are integrated in the cf31fix.sh script. One for audio, as mentioned, and one for touchscreen. The script requires zenity and xinput_calibrator as dependencies. I got the idea for the touchscreen fix from here:
+## cf31fix.sh: audio and touchscreen
+
+Run it as your normal user (not root), inside your desktop session:
+
+```
+./cf31fix.sh       # choose the fix in a dialog (needs zenity)
+./cf31fix.sh -a    # audio fix
+./cf31fix.sh -c    # touchscreen fix and calibration
+./cf31fix.sh -h    # help
+```
+
+The script checks everything it needs before it changes anything and stops with a clear message if something is missing or goes wrong.
+
+### Audio fix (`-a`)
+
+After every restart the headphone/speaker channel comes up muted. The fix installs a small script (`~/.config/audiofix.sh`) and a systemd user service (`audiofix.service`) that keeps the channel at 100% and unmuted.
+
+Needs: `amixer` (package `alsa-utils`) and systemd.
+
+### Touchscreen fix (`-c`)
+
+With libinput, xinput_calibrator calibrates against the current calibration matrix, so the result is wrong. The script resets the matrix, runs xinput_calibrator, computes the libinput calibration matrix from the clicks and applies it. The idea comes from here:
 
 https://wiki.archlinux.org/title/Talk:Calibrating_Touchscreen#Libinput_breaks_xinput_calibrator
 
-The last fix is a comfort fix, specifically for brightness adjustment. Under Windows, you can adjust the backlight much more precisely than under Linux. To fix this, you can set the script brightnessctl.sh with the arguments up and down as hotkeys (I deleted the original hotkeys from XFCE and added new ones).
+After login, an autostart entry (`~/.config/autostart/cf31-touchscreenfix.desktop`) runs `~/.config/touchscreenfix.sh`, which waits for the touch panel and applies the calibration again. This works with any X11 desktop (XFCE, Cinnamon, MATE, KDE on X11, ...). If the calibration is cancelled, the previous matrix is restored and nothing is changed.
 
-./brightnessctl.sh up (increase brightness)
-./brightnessctl.sh down (decrease brightness)
+Only X11 is supported, xinput does not work under Wayland.
+
+Needs:
+
+| Program | Debian / Ubuntu / Linux Mint | Arch Linux |
+|---|---|---|
+| xinput | `xinput` | `xorg-xinput` |
+| xinput_calibrator | `xinput-calibrator` | `xinput_calibrator` (AUR) |
+| xrandr | `x11-xserver-utils` | `xorg-xrandr` |
+| bc | `bc` | `bc` |
+| zenity (dialog mode only) | `zenity` | `zenity` |
+
+Example for Linux Mint: `sudo apt install alsa-utils xinput xinput-calibrator x11-xserver-utils bc zenity`
+
+### Undo
+
+```
+systemctl --user disable --now audiofix.service
+rm ~/.config/systemd/user/audiofix.service ~/.config/audiofix.sh
+rm ~/.config/autostart/cf31-touchscreenfix.desktop ~/.config/touchscreenfix.sh
+```
+
+Older versions installed the touchscreen fix as `touchscreenfix.service`. Running `./cf31fix.sh -c` again replaces it with the autostart entry.
+
+## brightnessctl.sh: finer backlight steps
+
+Under Windows you can adjust the backlight much more precisely than under Linux. This script doubles or halves the brightness on every step, so the dark end gets many more steps. Bind it to your brightness keys (I deleted the original hotkeys from XFCE and added new ones):
+
+```
+./brightnessctl.sh up      # increase brightness
+./brightnessctl.sh down    # decrease brightness
+```
+
+Writing the brightness needs permission. Install the udev rule from this repository once and add yourself to the `video` group, then reboot:
+
+```
+sudo cp 90-backlight.rules /etc/udev/rules.d/
+sudo usermod -aG video "$USER"
+```
+
+The script uses `/sys/class/backlight/intel_backlight`, set `BACKLIGHT_DEVICE` to use another device.
+
+## Tests
+
+`tests/test.sh` tests both scripts without the real hardware (all external programs are replaced by mocks). Run it as a normal user, it needs `bc`.
