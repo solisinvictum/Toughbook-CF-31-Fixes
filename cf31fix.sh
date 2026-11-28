@@ -126,7 +126,7 @@ headphone_on() {
 # Installs the PipeWire profile override and checks that PipeWire uses it.
 # Returns 1 (after undoing its changes) if this does not work here.
 pipewire_fix() {
-	local src="" dir tmp i
+	local src="" dir tmp
 	local -a dirs
 	systemctl --user is-active --quiet pipewire.service || {
 		echo "PipeWire is not running."
@@ -176,7 +176,7 @@ pipewire_fix() {
 	amixer -q -c0 set 'Headphone' mute || true
 	# shellcheck disable=SC2086 # list of unit names
 	systemctl --user try-restart $PW_UNITS || true
-	for i in $(seq 1 20); do
+	for _ in $(seq 1 20); do
 		headphone_on && return 0
 		sleep 0.5
 	done
