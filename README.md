@@ -3,7 +3,7 @@ Various Fixes for the Panasonic Toughbook CF-31 (and CF-30) to fix some Issues o
 
 This repository contains 3 fixes that were necessary to perfect the Linux experience on this device.
 
-These are simple bash scripts, and the audio fix in particular could certainly be fixed more elegantly directly via Pipewire or Pulseaudio. However, I had no success implementing this 100% reliably as different versions of Pipewire (from Debian and Arch for example) seem to act differently.
+These are simple bash scripts, and the audio fix in particular could certainly be fixed more elegantly directly via Pipewire or Pulseaudio. However, I had no success implementing this 100% reliably as different versions of Pipewire (from Debian and Arch for example) seem to act differently. The audio fix now tries a PipeWire profile override first, checks that it works, and falls back to the background script otherwise.
 
 ## cf31fix.sh: audio and touchscreen
 
@@ -20,9 +20,18 @@ The script checks everything it needs before it changes anything and stops with 
 
 ### Audio fix (`-a`)
 
-After every restart the headphone/speaker channel comes up muted. The fix installs a small script (`~/.config/audiofix.sh`) and a systemd user service (`audiofix.service`) that keeps the channel at 100% and unmuted.
+After every restart the speakers are silent. On the CF-30/CF-31 the built-in speakers hang on the ALSA `Headphone` control, and PipeWire's speaker profile (`analog-output-speaker.conf`) switches exactly that control off whenever the speakers are the active output. Saving the mixer state with `alsactl store` does not help, because PipeWire overrides it after boot.
 
-Needs: `amixer` (package `alsa-utils`) and systemd.
+The script tries two fixes, the first that works wins:
+
+1. **PipeWire profile override (preferred).** It copies PipeWire's `analog-output-speaker.conf` to `~/.config/alsa-card-profile/mixer/paths/` and changes only the `[Element Headphone]` section to `switch = on` and `volume = zero` (always 0 dB, the maximum of this control). PipeWire reads this copy instead of its own file. The volume slider of your desktop keeps working through `Master`. The script tests the fix right away: it mutes the channel and restarts PipeWire (sound stops for a moment), which must switch it on again. If an older version installed `audiofix.service`, it is removed.
+2. **Background service (fallback).** If PipeWire is not running, its profile is not found, PipeWire does not pick up the copy, or `~/.config/alsa-card-profile/mixer/paths/analog-output-speaker.conf` already exists and was not created by this script, the copy is removed again (an existing file of your own is left alone) and the script installs `~/.config/audiofix.sh` with a systemd user service (`audiofix.service`) that sets the channel to 100% and unmuted every 10 seconds.
+
+Run it with the speakers as the active output (no headphones plugged in), otherwise the test of the first fix cannot succeed.
+
+If a PipeWire update changes its `analog-output-speaker.conf`, the copy in `~/.config` does not get these changes. Running `./cf31fix.sh -a` again makes a fresh copy.
+
+Needs: `amixer` (package `alsa-utils`) and systemd. The first fix needs PipeWire (tested with 1.6) with the `alsa-card-profile` files.
 
 ### Touchscreen fix (`-c`)
 
@@ -49,8 +58,13 @@ Example for Linux Mint: `sudo apt install alsa-utils xinput xinput-calibrator x1
 ### Undo
 
 ```
+# audio, PipeWire profile override
+rm ~/.config/alsa-card-profile/mixer/paths/analog-output-speaker.conf
+systemctl --user restart pipewire.service wireplumber.service
+# audio, background service
 systemctl --user disable --now audiofix.service
 rm ~/.config/systemd/user/audiofix.service ~/.config/audiofix.sh
+# touchscreen
 rm ~/.config/autostart/cf31-touchscreenfix.desktop ~/.config/touchscreenfix.sh
 ```
 
