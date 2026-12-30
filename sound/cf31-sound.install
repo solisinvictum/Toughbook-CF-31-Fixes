@@ -1,0 +1,13 @@
+post_install() {
+  echo "Reboot to activate the sound fix, or run:"
+  echo "  sudo udevadm trigger --action=change --subsystem-match=sound"
+  echo "  systemctl --user restart wireplumber"
+}
+
+post_upgrade() {
+  post_install
+}
+
+post_remove() {
+  echo "Reboot to go back to PipeWire's default sound profile."
+}

@@ -1,0 +1,6 @@
+# Panasonic Toughbook CF-31: use a PipeWire card profile that keeps the ALSA
+# "Headphone" control on, because the built-in speakers depend on it.
+ACTION!="remove", SUBSYSTEM=="sound", KERNEL=="card*", \
+  ATTR{[dmi/id]sys_vendor}=="Panasonic*", ATTR{[dmi/id]product_name}=="CF-31*", \
+  SUBSYSTEMS=="pci", ATTRS{class}=="0x0403*", ATTRS{subsystem_vendor}=="0x10f7", \
+  ENV{ACP_PROFILE_SET}="cf31.conf"

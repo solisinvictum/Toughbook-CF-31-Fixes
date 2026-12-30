@@ -1,0 +1,8 @@
+# Toughbook CF-31 Fixes
+
+Fixes for running Linux on the Panasonic Toughbook CF-31.
+
+| Folder | Content |
+|---|---|
+| [sound/](sound/) | Makes the built-in speakers work (PipeWire, Arch package) |
+| [archiv/](archiv/) | The old scripts for sound, touchscreen (X11) and backlight |

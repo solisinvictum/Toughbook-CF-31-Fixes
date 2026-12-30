@@ -1,0 +1,25 @@
+# Maintainer: solisinvictum <94938946+solisinvictum@users.noreply.github.com>
+
+pkgname=cf31-sound
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="PipeWire card profile that makes the Panasonic Toughbook CF-31 speakers work"
+arch=('any')
+url="https://github.com/solisinvictum/Toughbook-CF-31-Fixes"
+license=('GPL-3.0-only')
+depends=('alsa-card-profiles' 'pipewire-audio' 'wireplumber')
+install=$pkgname.install
+source=('91-cf31-sound.rules'
+        'cf31-profile-set.conf'
+        'cf31-output-speaker.conf')
+sha256sums=('e5640e507c9906e865d4c02fd0d26f623587473246eb3d283bb34f421b6101e4'
+            '67756cdbe48a6c683489ab97eacd523a97b34f885199c593b29e206cac22ba02'
+            '1d5df447a589dc7fbcb733f7de9c5c785819bbb0af1ec1bc4f9a92cdc120f538')
+
+package() {
+  local mixer="$pkgdir/usr/share/alsa-card-profile/mixer"
+
+  install -Dm644 91-cf31-sound.rules -t "$pkgdir/usr/lib/udev/rules.d"
+  install -Dm644 cf31-profile-set.conf "$mixer/profile-sets/cf31.conf"
+  install -Dm644 cf31-output-speaker.conf -t "$mixer/paths"
+}
