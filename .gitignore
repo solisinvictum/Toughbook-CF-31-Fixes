@@ -8,3 +8,6 @@ display/src/
 display/cf31-display/
 *.pkg.tar.*
 target/
+battery/pkg/
+battery/src/
+battery/cf31-battery/

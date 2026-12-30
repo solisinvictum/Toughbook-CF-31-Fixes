@@ -1,0 +1,15 @@
+[package]
+name = "cf31-battery-service"
+description = "Service that reads the battery registers of the Panasonic Toughbook CF-31"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+cf31-battery-core = { path = "../core" }
+libc = "0.2"
+
+[lints]
+workspace = true
