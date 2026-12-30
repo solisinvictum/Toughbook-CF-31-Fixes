@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>Toughbook CF-31 Fixes</vendor>
+  <vendor_url>https://github.com/solisinvictum/Toughbook-CF-31-Fixes</vendor_url>
+  <action id="io.github.solisinvictum.cf31-touchscreen.calibrate">
+    <description>Store the touchscreen calibration</description>
+    <description xml:lang="de">Touchscreen-Kalibrierung speichern</description>
+    <message>Authentication is required to change the touchscreen calibration</message>
+    <message xml:lang="de">Zum Ändern der Touchscreen-Kalibrierung ist eine Anmeldung nötig</message>
+    <icon_name>input-touchscreen</icon_name>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/cf31-touchscreen/helper</annotate>
+  </action>
+</policyconfig>

@@ -1,0 +1,2 @@
+# Lets the user of the active session read the raw touch positions of the CF-31 panel.
+ACTION!="remove", SUBSYSTEM=="input", KERNEL=="event*", ATTRS{idVendor}=="0430", ATTRS{idProduct}=="056a", TAG+="uaccess"
