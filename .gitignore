@@ -3,5 +3,8 @@ sound/src/
 touchscreen/pkg/
 touchscreen/src/
 touchscreen/cf31-touchscreen/
+display/pkg/
+display/src/
+display/cf31-display/
 *.pkg.tar.*
 target/

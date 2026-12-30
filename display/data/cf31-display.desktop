@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=CF-31 Display
+GenericName=Display Scaling
+GenericName[de]=Bildschirm-Skalierung
+Comment=More room on the screen of the Panasonic Toughbook CF-31
+Comment[de]=Mehr Platz auf dem Bildschirm des Panasonic Toughbook CF-31
+Exec=cf31-display
+Icon=cf31-display
+Terminal=false
+Categories=Settings;HardwareSettings;
+Keywords=display;scale;resolution;font;
+Keywords[de]=Bildschirm;Skalierung;Auflösung;Schrift;
+StartupWMClass=cf31-display

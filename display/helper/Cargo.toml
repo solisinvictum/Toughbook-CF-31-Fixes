@@ -1,0 +1,15 @@
+[package]
+name = "cf31-display-helper"
+description = "Privileged helper that prepares the Qt library for scales below 100 %"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+libc = "0.2"
+object = { version = "0.37", default-features = false, features = ["read_core", "elf", "std"] }
+
+[lints]
+workspace = true

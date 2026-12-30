@@ -1,0 +1,10 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Path
+Target = usr/lib/libQt6WaylandClient.so*
+
+[Action]
+Description = Updating the Qt library of cf31-display...
+When = PostTransaction
+Exec = /usr/lib/cf31-display/helper sync

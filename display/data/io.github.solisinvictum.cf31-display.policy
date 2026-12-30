@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>Toughbook CF-31 Fixes</vendor>
+  <vendor_url>https://github.com/solisinvictum/Toughbook-CF-31-Fixes</vendor_url>
+  <action id="io.github.solisinvictum.cf31-display.sharp">
+    <description>Change how KDE draws below 100 % scale</description>
+    <description xml:lang="de">Ändern, wie KDE unter 100 % Skalierung zeichnet</description>
+    <message>Authentication is required to change the Qt library copy</message>
+    <message xml:lang="de">Zum Ändern der Qt-Kopie ist eine Anmeldung nötig</message>
+    <icon_name>video-display</icon_name>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/cf31-display/helper</annotate>
+  </action>
+</policyconfig>
