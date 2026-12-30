@@ -7,7 +7,7 @@ mod patch;
 
 use std::fs::{self, File, OpenOptions, Permissions};
 use std::io::{self, Write};
-use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
 use std::path::Path;
 use std::process::ExitCode;
 
@@ -17,6 +17,20 @@ const SOURCE: &str = "/usr/lib/libQt6WaylandClient.so.6";
 const STATE: &str = "/var/lib/cf31-display";
 const LIBRARY: &str = "qt/libQt6WaylandClient.so.6";
 const ENABLED: &str = "enabled";
+const LOCK: &str = "/run/cf31-display.lock";
+
+/// Held until the process ends, waits for a call that is still running.
+fn lock() -> io::Result<File> {
+    let file = OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .mode(0o600)
+        .custom_flags(libc::O_NOFOLLOW)
+        .open(LOCK)?;
+    file.lock()?;
+    Ok(file)
+}
 
 fn remove(path: &Path) -> io::Result<()> {
     match fs::remove_file(path) {
@@ -30,8 +44,10 @@ fn write(path: &Path, content: &[u8], mode: u32) -> io::Result<()> {
     let dir = path
         .parent()
         .ok_or_else(|| io::Error::other("no parent directory"))?;
-    fs::create_dir_all(dir)?;
-    fs::set_permissions(dir, Permissions::from_mode(0o755))?;
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o755)
+        .create(dir)?;
     let temp = path.with_extension("new");
     remove(&temp)?;
     let result = (|| {
@@ -63,12 +79,13 @@ fn run(command: &str, source: &Path, state: &Path) -> Result<(), String> {
     let enabled = state.join(ENABLED);
     match command {
         "on" => {
+            // The session only uses the library while the marker exists.
             install(source, state)?;
             write(&enabled, b"", 0o644).map_err(text)
         }
         "off" => {
-            remove(&state.join(LIBRARY)).map_err(text)?;
-            remove(&enabled).map_err(text)
+            remove(&enabled).map_err(text)?;
+            remove(&state.join(LIBRARY)).map_err(text)
         }
         "sync" if enabled.exists() => install(source, state).map_err(|e| {
             // A copy of an older Qt must not be used with the new one.
@@ -77,7 +94,7 @@ fn run(command: &str, source: &Path, state: &Path) -> Result<(), String> {
                 Err(r) => format!("{e}, and the old copy cannot be removed: {r}"),
             }
         }),
-        "sync" => Ok(()),
+        "sync" => remove(&state.join(LIBRARY)).map_err(text),
         _ => Err(USAGE.into()),
     }
 }
@@ -91,7 +108,9 @@ fn main() -> ExitCode {
     // SAFETY: no arguments and no memory involved.
     let root = unsafe { libc::geteuid() } == 0;
     let result = if root {
-        run(command, SOURCE.as_ref(), STATE.as_ref())
+        lock()
+            .map_err(|e| format!("{LOCK}: {e}"))
+            .and_then(|_lock| run(command, SOURCE.as_ref(), STATE.as_ref()))
     } else {
         Err("must run as root".into())
     };
@@ -121,8 +140,9 @@ mod tests {
 
         write(&library, b"old", 0o755).unwrap();
         run("sync", &source, &dir).unwrap();
-        assert!(library.exists(), "not switched on, nothing to do");
+        assert!(!library.exists(), "not switched on, a leftover goes away");
 
+        write(&library, b"old", 0o755).unwrap();
         write(&dir.join(ENABLED), b"", 0o644).unwrap();
         assert!(run("sync", &source, &dir).is_err());
         assert!(!library.exists());

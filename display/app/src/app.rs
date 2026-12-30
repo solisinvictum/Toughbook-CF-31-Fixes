@@ -18,6 +18,7 @@ const ACCENT: Color32 = Color32::from_rgb(0x2f, 0x8f, 0xe0);
 const GOOD: Color32 = Color32::from_rgb(0x2e, 0xa0, 0x5a);
 const BAD: Color32 = Color32::from_rgb(0xd8, 0x4a, 0x3a);
 const CONFIRM: Duration = Duration::from_secs(15);
+const RETRY: Duration = Duration::from_secs(3);
 /// KDE's default font of 10 pt at 96 dpi.
 const TEXT_PIXELS: f32 = 13.3;
 const TOUCH_APP: &str = "/usr/bin/cf31-touchscreen";
@@ -42,6 +43,8 @@ pub struct App {
     switching: Option<Receiver<Result<(), Failure>>>,
     fonts: Fonts,
     note: Option<Note>,
+    /// Touchscreen calibration before the first change.
+    calibration: Option<touch::Calibrations>,
     /// KWin has lost the calibration after a change.
     recalibrate: bool,
 }
@@ -74,6 +77,7 @@ impl App {
             switching: None,
             fonts: fonts::read(),
             note: None,
+            calibration: None,
             recalibrate: false,
         }
     }
@@ -87,9 +91,12 @@ impl App {
 
     /// Sets a scale and checks that the touchscreen keeps its calibration.
     fn set_scale(&mut self, screen: &Screen, scale: Scale) -> bool {
-        let before = touch::calibrations();
+        // An open warning stays until the first values are back.
+        if !self.recalibrate {
+            self.calibration = touch::calibrations();
+        }
         let result = screen::set(screen, scale);
-        self.recalibrate = touch::calibrations() != before;
+        self.recalibrate = self.calibration.is_some() && touch::calibrations() != self.calibration;
         self.screen = screen::read();
         if let Err(e) = &result {
             let text = self
@@ -105,23 +112,27 @@ impl App {
         let Ok(before) = self.screen.clone() else {
             return;
         };
-        if self.set_scale(&before, self.wanted) {
-            self.trial = Some(Trial {
-                before,
-                until: Instant::now() + CONFIRM,
-            });
-        } else {
-            // It may have been applied partly.
-            let _ = screen::set(&before, before.scale);
-            self.screen = screen::read();
-        }
+        let applied = self.set_scale(&before, self.wanted);
+        // A failed change may be applied partly, so it is taken back at once.
+        let wait = if applied { CONFIRM } else { Duration::ZERO };
+        self.trial = Some(Trial {
+            before,
+            until: Instant::now() + wait,
+        });
     }
 
     fn take_back(&mut self) {
-        if let Some(trial) = self.trial.take()
-            && self.set_scale(&trial.before, trial.before.scale)
-        {
-            self.wanted = trial.before.scale;
+        let Some(before) = self.trial.as_ref().map(|t| t.before.clone()) else {
+            return;
+        };
+        if !self.set_scale(&before, before.scale) {
+            // Stays open and is tried again.
+            if let Some(trial) = &mut self.trial {
+                trial.until = Instant::now() + RETRY;
+            }
+        } else {
+            self.trial = None;
+            self.wanted = before.scale;
             let text = self.lang.t(
                 "Die vorherige Skalierung gilt wieder.",
                 "The previous scale is back.",
@@ -239,7 +250,6 @@ impl App {
             if ui.add(no).clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                 keep = Some(false);
             }
-            self.show_note(ui);
         });
         match keep {
             Some(true) => {
@@ -386,6 +396,10 @@ impl App {
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
         self.poll_switch();
+        // A fixed place, so that a message does not move the buttons.
+        egui::Panel::bottom("note")
+            .min_size(48.0)
+            .show(ui, |ui| self.show_note(ui));
         if let Some(until) = self.trial.as_ref().map(|t| t.until) {
             // Closing the window counts as not confirmed.
             if ui.input(|i| i.viewport().close_requested()) {
@@ -407,7 +421,6 @@ impl eframe::App for App {
                         ui.label(RichText::new(format!("{text} ({e})")).color(BAD));
                     }
                 }
-                self.show_note(ui);
                 ui.separator();
                 self.sharp_section(ui);
                 ui.separator();

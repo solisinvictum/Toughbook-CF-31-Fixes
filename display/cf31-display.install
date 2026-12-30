@@ -1,0 +1,12 @@
+post_upgrade() {
+  /usr/lib/cf31-display/helper sync || true
+}
+
+pre_remove() {
+  /usr/lib/cf31-display/helper off || true
+}
+
+post_remove() {
+  echo "The scale and the font settings stay as they are."
+  echo "The scale can be changed in the KDE system settings."
+}

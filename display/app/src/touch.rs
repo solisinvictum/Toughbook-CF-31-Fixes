@@ -23,19 +23,22 @@ fn names(reply: &str) -> Vec<&str> {
     reply.split('"').skip(1).step_by(2).collect()
 }
 
-/// Calibration of every touchscreen, empty if there is none.
-pub fn calibrations() -> Vec<String> {
-    let list = get(ROOT, "org.kde.KWin.InputDeviceManager", "devicesSysNames").unwrap_or_default();
-    let mut found: Vec<String> = names(&list)
-        .into_iter()
-        .filter_map(|name| {
-            let path = format!("{ROOT}/{name}");
-            let property = |name| get(&path, "org.kde.KWin.InputDevice", name);
-            (property("touch")?.trim() == "b true").then(|| property("calibrationMatrix"))?
-        })
-        .collect();
+/// Name and calibration of every touchscreen.
+pub type Calibrations = Vec<(String, String)>;
+
+/// `None` if KWin does not answer.
+pub fn calibrations() -> Option<Calibrations> {
+    let list = get(ROOT, "org.kde.KWin.InputDeviceManager", "devicesSysNames")?;
+    let mut found = Vec::new();
+    for name in names(&list) {
+        let path = format!("{ROOT}/{name}");
+        let property = |name| get(&path, "org.kde.KWin.InputDevice", name);
+        if property("touch")?.trim() == "b true" {
+            found.push((name.into(), property("calibrationMatrix")?));
+        }
+    }
     found.sort();
-    found
+    Some(found)
 }
 
 #[cfg(test)]

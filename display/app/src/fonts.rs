@@ -111,14 +111,16 @@ fn write_file(fonts: Fonts) -> io::Result<()> {
 
 /// Applies to programs started afterwards.
 pub fn write(fonts: Fonts) -> Result<(), String> {
-    write_file(fonts).map_err(|e| e.to_string())?;
-    let kde = |key: &str, value: Option<&str>| {
+    let mut result = Ok(());
+    let mut kde = |key: &str, value: Option<&str>| {
         let mut args = vec!["--file", "kdeglobals", "--group", "General", "--key", key];
         args.push(value.unwrap_or("--delete"));
-        run("/usr/bin/kwriteconfig6", &args)
+        if let Err(e) = run("/usr/bin/kwriteconfig6", &args) {
+            result = Err(e);
+        }
     };
-    kde("XftAntialias", fonts.map(|_| "true"))?;
-    kde("XftSubPixel", fonts.map(|(s, _)| s.name()))?;
+    kde("XftAntialias", fonts.map(|_| "true"));
+    kde("XftSubPixel", fonts.map(|(s, _)| s.name()));
     kde(
         "XftHintStyle",
         fonts.map(|(_, h)| match h {
@@ -126,7 +128,7 @@ pub fn write(fonts: Fonts) -> Result<(), String> {
             Hinting::Slight => "hintslight",
             Hinting::Full => "hintfull",
         }),
-    )?;
+    );
     // Only GTK programs need this, gsettings may be missing.
     let gtk = |key: &str, value: Option<&str>| {
         let schema = "org.gnome.desktop.interface";
@@ -153,7 +155,8 @@ pub fn write(fonts: Fonts) -> Result<(), String> {
         }),
     );
     gtk("font-hinting", fonts.map(|(_, h)| h.name()));
-    Ok(())
+    // The app shows what this file says, so it only changes after the rest worked.
+    result.and_then(|()| write_file(fonts).map_err(|e| e.to_string()))
 }
 
 #[cfg(test)]
