@@ -16,6 +16,12 @@ install=$pkgname.install
 source=("$pkgname::git+$url.git#commit=$_commit")
 sha256sums=('SKIP')
 
+# Keeps the paths of the build machine out of the binaries.
+_flags() {
+  export CARGO_TARGET_DIR=target
+  export RUSTFLAGS+=" --remap-path-prefix=$srcdir=/src --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/cargo"
+}
+
 prepare() {
   cd "$pkgname/touchscreen"
   cargo fetch --locked --target "$CARCH-unknown-linux-gnu"
@@ -23,12 +29,14 @@ prepare() {
 
 build() {
   cd "$pkgname/touchscreen"
-  CARGO_TARGET_DIR=target cargo build --frozen --release
+  _flags
+  cargo build --frozen --release
 }
 
 check() {
   cd "$pkgname/touchscreen"
-  CARGO_TARGET_DIR=target cargo test --frozen --release -p cf31-calib -p cf31-touchscreen-helper
+  _flags
+  cargo test --frozen --release -p cf31-calib -p cf31-touchscreen-helper
 }
 
 package() {
