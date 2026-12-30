@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=CF-31 Touchscreen
+GenericName=Touchscreen Calibration
+GenericName[de]=Touchscreen-Kalibrierung
+Comment=Calibrate the touchscreen of the Panasonic Toughbook CF-31
+Comment[de]=Den Touchscreen des Panasonic Toughbook CF-31 kalibrieren
+Exec=cf31-touchscreen
+Icon=cf31-touchscreen
+Terminal=false
+Categories=Settings;HardwareSettings;
+Keywords=touch;touchscreen;calibration;panel;
+Keywords[de]=Touch;Touchscreen;Kalibrierung;Bildschirm;
+StartupWMClass=cf31-touchscreen

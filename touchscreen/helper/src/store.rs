@@ -113,6 +113,13 @@ mod tests {
     }
 
     #[test]
+    fn rule_can_be_read_back() {
+        let m = Matrix::new([1.01, -0.01, 0.15, 0.0, 0.98, -0.02]).unwrap();
+        assert_eq!(cf31_calib::parse_rule(&rule(&m)), Some(m));
+        assert_eq!(cf31_calib::parse_rule("# nothing"), None);
+    }
+
+    #[test]
     fn write_read_remove() {
         let dir = tempdir("store");
         let path = dir.join("99-test.rules");

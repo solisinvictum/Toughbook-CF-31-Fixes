@@ -5,6 +5,7 @@
 
 mod fit;
 mod matrix;
+pub mod panel;
 
 pub use fit::{Fit, Sample, Verdict, evaluate, fit};
 pub use matrix::{Matrix, MatrixError};
@@ -19,3 +20,14 @@ pub const USB_PRODUCT_MOUSE: &str = "0502";
 pub const PROPERTY: &str = "LIBINPUT_CALIBRATION_MATRIX";
 /// File that holds the stored calibration.
 pub const RULE_PATH: &str = "/etc/udev/rules.d/99-cf31-touchscreen-calibration.rules";
+
+/// Reads the matrix back from the text of the stored rule file.
+pub fn parse_rule(text: &str) -> Option<Matrix> {
+    let key = format!("ENV{{{PROPERTY}}}=\"");
+    let line = text
+        .lines()
+        .find(|line| !line.starts_with('#') && line.contains(&key))?;
+    let (_, value) = line.split_once(&key)?;
+    let (value, _) = value.split_once('"')?;
+    Matrix::parse(&value.split_whitespace().collect::<Vec<_>>()).ok()
+}

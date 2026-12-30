@@ -1,11 +1,11 @@
 [workspace]
 resolver = "3"
-members = ["calib", "helper"]
+members = ["calib", "helper", "app"]
 
 [workspace.package]
 version = "1.0.0"
 edition = "2024"
-rust-version = "1.92"
+rust-version = "1.95"
 license = "GPL-3.0-only"
 repository = "https://github.com/solisinvictum/Toughbook-CF-31-Fixes"
 

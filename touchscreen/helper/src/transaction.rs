@@ -4,6 +4,7 @@ use std::io;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
+use cf31_calib::panel::find;
 use cf31_calib::{Matrix, PROPERTY};
 
 use crate::{device, store};
@@ -48,7 +49,8 @@ pub fn run(host: &impl Host, path: &Path, wanted: Option<&Matrix>) -> Result<(),
             Some(before) if before != active => {
                 Err(io::Error::other("the previous value is not active again"))
             }
-            _ => Ok(()),
+            Some(_) => Ok(()),
+            None => Err(io::Error::other("the previous value is unknown")),
         });
     match undo {
         Ok(()) => Err(Failure::RolledBack(error)),
@@ -92,17 +94,18 @@ fn udevadm(args: &[&str]) -> io::Result<String> {
 
 impl Host for SystemHost {
     fn check(&self) -> io::Result<()> {
-        device::find(device::USB_DEVICES.as_ref()).map(drop)
+        find(device::USB_DEVICES.as_ref())?;
+        Ok(())
     }
 
     fn activate(&self) -> io::Result<()> {
         udevadm(&["control", "--reload"])?;
-        device::find(device::USB_DEVICES.as_ref())?.reconnect()?;
+        device::reconnect(&find(device::USB_DEVICES.as_ref())?)?;
         udevadm(&["settle", "--timeout=10"]).map(drop)
     }
 
     fn active_value(&self) -> io::Result<Option<String>> {
-        let node = device::find(device::USB_DEVICES.as_ref())?
+        let node = find(device::USB_DEVICES.as_ref())?
             .event_node()
             .and_then(|p| p.file_name()?.to_str().map(|n| format!("/dev/input/{n}")))
             .ok_or_else(|| io::Error::other("the touch panel has no event node"))?;
