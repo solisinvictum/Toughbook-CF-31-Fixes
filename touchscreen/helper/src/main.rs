@@ -47,9 +47,15 @@ fn main() -> ExitCode {
         Err(e) => return fail(EXIT_USAGE, &e),
     };
     // SAFETY: plain libc calls without pointers to our memory. The signals are
-    // ignored so that a closed terminal cannot stop us halfway.
+    // ignored so that the terminal cannot stop or pause us halfway.
     let root = unsafe {
-        for signal in [libc::SIGHUP, libc::SIGINT, libc::SIGTERM] {
+        for signal in [
+            libc::SIGHUP,
+            libc::SIGINT,
+            libc::SIGQUIT,
+            libc::SIGTERM,
+            libc::SIGTSTP,
+        ] {
             libc::signal(signal, libc::SIG_IGN);
         }
         libc::geteuid() == 0

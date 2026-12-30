@@ -64,12 +64,26 @@ fn builtin_screen(frame: &eframe::Frame) -> Option<(usize, Vec2)> {
     let index = monitors
         .iter()
         .position(|m| m.name().is_some_and(|n| n.starts_with("LVDS")))
-        .or((monitors.len() == 1).then_some(0))?;
+        // A single screen without a name can only be the built-in one.
+        .or((monitors.len() == 1 && monitors[0].name().is_none()).then_some(0))?;
     let size = monitors[index].size();
     Some((index, vec2(size.width as f32, size.height as f32)))
 }
 
-fn covers(ui: &Ui, screen: Vec2) -> bool {
+fn covers(ui: &Ui, frame: &eframe::Frame) -> bool {
+    let Some((index, screen)) = builtin_screen(frame) else {
+        return false;
+    };
+    let Some(window) = frame.winit_window() else {
+        return false;
+    };
+    // Another screen may have the same size.
+    if window
+        .current_monitor()
+        .is_some_and(|m| window.available_monitors().nth(index) != Some(m))
+    {
+        return false;
+    }
     let size = ui.ctx().viewport_rect().size() * ui.ctx().pixels_per_point();
     (size.x - screen.x).abs() <= screen.x * 0.005 && (size.y - screen.y).abs() <= screen.y * 0.005
 }
@@ -161,8 +175,8 @@ impl App {
                 .into(),
             touch::Error::Denied => l
                 .t(
-                    "Kein Leserecht auf den Touchscreen. Nach der Installation hilft ein Neustart.",
-                    "No read access to the touchscreen. Restart the computer after the installation.",
+                    "Kein Leserecht auf den Touchscreen. Das haben nur Administratoren (Gruppe „wheel“).",
+                    "No read access to the touchscreen. Only administrators have it (group \"wheel\").",
                 )
                 .into(),
             touch::Error::Panel(FindError::Io(e)) | touch::Error::Io(e) => format!(
@@ -374,7 +388,7 @@ impl App {
             )));
             return;
         }
-        let covered = builtin_screen(frame).is_some_and(|(_, size)| covers(ui, size));
+        let covered = covers(ui, frame);
         let Page::Targets {
             session,
             reader,

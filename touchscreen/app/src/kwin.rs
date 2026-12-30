@@ -13,7 +13,7 @@ const SERVICE: &str = "org.kde.KWin";
 const INTERFACE: &str = "org.kde.KWin.InputDevice";
 
 fn busctl(args: &[&str]) -> Option<String> {
-    let output = Command::new("busctl")
+    let output = Command::new("/usr/bin/busctl")
         .args(["--user", "--timeout=5"])
         .args(args)
         .stdin(Stdio::null())

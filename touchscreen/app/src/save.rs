@@ -99,7 +99,7 @@ pub fn store(wanted: &Calibration) -> Result<Result<(), KwinDiffers>, Failure> {
         return Err(Failure::NotInstalled);
     }
     let before = read_current();
-    let mut command = Command::new("pkexec");
+    let mut command = Command::new("/usr/bin/pkexec");
     command.arg("--disable-internal-agent").arg(HELPER);
     match wanted {
         Some(matrix) => command
