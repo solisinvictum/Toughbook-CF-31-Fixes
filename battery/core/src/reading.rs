@@ -56,7 +56,11 @@ impl Problem {
     }
 }
 
-/// Empty as long as the service has not written a history.
+/// Sorted by date. Empty as long as the service has not written a history.
 pub fn load_history() -> Vec<Entry> {
-    fs::read_to_string(HISTORY_FILE).map(|t| history::parse(&t)).unwrap_or_default()
+    let data = fs::read(HISTORY_FILE).unwrap_or_default();
+    let mut entries = history::parse(&String::from_utf8_lossy(&data));
+    // A clock that was wrong for a while leaves them out of order.
+    entries.sort_by_key(|e| e.date);
+    entries
 }

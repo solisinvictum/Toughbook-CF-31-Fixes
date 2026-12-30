@@ -106,7 +106,7 @@ pub fn record(entries: &mut Vec<Entry>, new: Entry) -> bool {
     }
 }
 
-/// The entries of one battery at which cycles or capacity changed, oldest first.
+/// The entries of one battery at which cycles or capacity changed. The entries are sorted by date.
 pub fn changes<'a>(entries: &'a [Entry], of: &Entry) -> Vec<&'a Entry> {
     let mut changes: Vec<&Entry> = Vec::new();
     for entry in entries.iter().filter(|e| e.same_battery(of)) {

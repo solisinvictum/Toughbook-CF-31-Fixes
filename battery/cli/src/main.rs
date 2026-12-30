@@ -3,10 +3,10 @@
 use std::io::{self, IsTerminal, Write};
 use std::process::ExitCode;
 use std::thread::sleep;
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 use cf31_battery_core::reading::load_history;
-use cf31_battery_core::{Battery, Charge, Date, Entry, Lang, Reading, SNAPSHOT_FILE, Unit, report};
+use cf31_battery_core::{Battery, Charge, Date, Entry, INTERVAL, Lang, Reading, SNAPSHOT_FILE, Unit, report};
 use serde_json::{Value, json};
 
 #[derive(Debug, Default, PartialEq)]
@@ -98,10 +98,13 @@ fn run(l: Lang, options: &Options) -> io::Result<bool> {
     }
     let changed = || std::fs::metadata(SNAPSHOT_FILE).and_then(|m| m.modified()).ok();
     let mut last: Option<Option<SystemTime>> = None;
+    let mut shown = Instant::now();
     loop {
         let now = changed();
-        if last != Some(now) {
+        // Without new values the age and the warning about old data still have to change.
+        if last != Some(now) || shown.elapsed() > Duration::from_secs(INTERVAL + 10) {
             last = Some(now);
+            shown = Instant::now();
             if !options.json && out.is_terminal() {
                 // Clears the screen.
                 write!(out, "\x1b[H\x1b[2J")?;

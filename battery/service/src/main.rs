@@ -91,7 +91,7 @@ fn update_history(path: &Path, snapshot: &Snapshot, today: Date) -> io::Result<(
             let text = String::from_utf8_lossy(&data);
             if history::is_damaged(&text) {
                 // Lines that cannot be read get lost below, so the file is kept.
-                let copy = path.with_extension("damaged");
+                let copy = path.with_extension(format!("damaged-{today}"));
                 eprintln!("{} is damaged, keeping a copy in {}", path.display(), copy.display());
                 replace(&copy, &data)?;
                 replace(path, history::format(&history::parse(&text)).as_bytes())?;
@@ -118,7 +118,9 @@ fn replace(path: &Path, data: &[u8]) -> io::Result<()> {
         file.set_permissions(fs::Permissions::from_mode(0o644))?;
         file.write_all(data)?;
         file.sync_all()?;
-        fs::rename(&new, path)
+        fs::rename(&new, path)?;
+        // Makes the new name permanent too.
+        path.parent().map_or(Ok(()), |dir| File::open(dir)?.sync_all())
     };
     write().map_err(|e| io::Error::new(e.kind(), format!("{}: {e}", path.display())))
 }
@@ -169,7 +171,7 @@ mod tests {
         fs::write(&path, &damaged).unwrap();
         update_history(&path, &snapshot, day(31)).unwrap();
         assert_eq!(history::parse(&fs::read_to_string(&path).unwrap()).len(), 2);
-        assert_eq!(fs::read(dir.join("history.damaged")).unwrap(), damaged);
+        assert_eq!(fs::read(dir.join("history.damaged-2026-12-31")).unwrap(), damaged);
         assert_eq!(fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o644);
         fs::remove_dir_all(dir).unwrap();
     }
