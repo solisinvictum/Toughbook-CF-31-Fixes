@@ -6,4 +6,5 @@ Fixes for running Linux on the Panasonic Toughbook CF-31.
 |---|---|
 | [sound/](sound/) | Makes the built-in speakers work (PipeWire, Arch package) |
 | [touchscreen/](touchscreen/) | App to calibrate the touchscreen (tested with KDE on Wayland, Arch package) |
+| [performance/](performance/) | Script for more speed: CPU, GPU, SSD and Firefox, with results and downsides |
 | [archiv/](archiv/) | The old scripts for sound, touchscreen (X11) and backlight |
