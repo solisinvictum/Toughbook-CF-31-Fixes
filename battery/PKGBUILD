@@ -2,8 +2,8 @@
 
 pkgname=cf31-battery
 pkgver=1.0.0
-pkgrel=1
-_commit=0fa321e6be52b3a4ec272b7215845a13f85826c3
+pkgrel=2
+_commit=ec3a325aace19ffb3a62a67c9c88e9c1743a3436
 pkgdesc="Battery age, wear and charge cycles for the Panasonic Toughbook CF-31"
 arch=('x86_64')
 url="https://github.com/solisinvictum/Toughbook-CF-31-Fixes"
