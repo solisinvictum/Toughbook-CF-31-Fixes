@@ -1,0 +1,6 @@
+post_remove() {
+  if [ -e /etc/udev/rules.d/99-cf31-touchscreen-calibration.rules ]; then
+    echo "The stored calibration stays active. To remove it, delete this file and reboot:"
+    echo "  /etc/udev/rules.d/99-cf31-touchscreen-calibration.rules"
+  fi
+}

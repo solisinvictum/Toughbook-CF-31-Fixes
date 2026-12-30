@@ -1,4 +1,7 @@
 sound/pkg/
 sound/src/
+touchscreen/pkg/
+touchscreen/src/
+touchscreen/cf31-touchscreen/
 *.pkg.tar.*
 target/
