@@ -17,8 +17,12 @@ pub struct Entry {
 }
 
 impl Entry {
-    /// `None` while the battery does not report its capacity.
+    /// `None` while the battery does not report its capacity, or if the clock
+    /// is wrong and shows a day before the battery was made.
     pub fn new(date: Date, battery: &Battery) -> Option<Self> {
+        if battery.made.is_some_and(|made| date < made) {
+            return None;
+        }
         Some(Self {
             date,
             model: battery.model.replace(',', " "),
@@ -73,6 +77,11 @@ pub fn parse(text: &str) -> Vec<Entry> {
     text.lines().filter_map(Entry::parse).collect()
 }
 
+/// Whether `parse` would skip anything but the header.
+pub fn is_damaged(text: &str) -> bool {
+    text.lines().any(|l| l != HEADER && Entry::parse(l).is_none())
+}
+
 pub fn format(entries: &[Entry]) -> String {
     let mut text = format!("{HEADER}\n");
     for entry in entries {
@@ -97,6 +106,17 @@ pub fn record(entries: &mut Vec<Entry>, new: Entry) -> bool {
     }
 }
 
+/// The entries of one battery at which cycles or capacity changed, oldest first.
+pub fn changes<'a>(entries: &'a [Entry], of: &Entry) -> Vec<&'a Entry> {
+    let mut changes: Vec<&Entry> = Vec::new();
+    for entry in entries.iter().filter(|e| e.same_battery(of)) {
+        if changes.last().is_none_or(|l| (l.cycles, l.full) != (entry.cycles, entry.full)) {
+            changes.push(entry);
+        }
+    }
+    changes
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -118,7 +138,16 @@ mod tests {
             Some("2026-12-30,CF-VZSU46,2024-05-02,250,501,72840,72840,mWh")
         );
         assert_eq!(parse(&text), entries);
+        assert!(!is_damaged(&text));
+        assert!(is_damaged(&format!("{text}2026-12-3")));
         assert_eq!(parse("broken\n2026-12-30,a,b\n"), []);
+    }
+
+    #[test]
+    fn ignores_a_wrong_clock() {
+        let snapshot = Snapshot::parse(include_bytes!("../testdata/ec.bin")).unwrap();
+        let battery = snapshot.batteries[0].as_ref().unwrap();
+        assert_eq!(Entry::new("2012-01-01".parse().unwrap(), battery), None);
     }
 
     #[test]
@@ -135,5 +164,16 @@ mod tests {
         assert!(record(&mut entries, other));
         assert!(record(&mut entries, entry("2026-12-31")));
         assert_eq!(entries.len(), 3);
+    }
+
+    #[test]
+    fn finds_the_changes() {
+        let mut entries: Vec<Entry> =
+            ["2026-12-29", "2026-12-30", "2026-12-31"].map(entry).to_vec();
+        entries[2].cycles = Some(502);
+        let mut other = entry("2026-12-31");
+        other.serial = 7;
+        entries.push(other);
+        assert_eq!(changes(&entries, &entries[0]), [&entries[0], &entries[2]]);
     }
 }

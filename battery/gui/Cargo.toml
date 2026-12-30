@@ -1,0 +1,15 @@
+[package]
+name = "cf31-battery-gui"
+description = "Window with the battery data of the Panasonic Toughbook CF-31"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+cf31-battery-core = { path = "../core" }
+eframe = { version = "0.38.1", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"] }
+
+[lints]
+workspace = true

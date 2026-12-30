@@ -56,7 +56,7 @@ fn update() -> io::Result<()> {
     let snapshot = Snapshot::parse(&registers)
         .ok_or_else(|| io::Error::other("the controller returned no valid data"))?;
     replace(Path::new(SNAPSHOT_FILE), &registers)?;
-    update_history(Path::new(HISTORY_FILE), &snapshot, today()?)
+    update_history(Path::new(HISTORY_FILE), &snapshot, Date::today()?)
 }
 
 fn read_controller() -> io::Result<Registers> {
@@ -86,8 +86,18 @@ fn stable(
 }
 
 fn update_history(path: &Path, snapshot: &Snapshot, today: Date) -> io::Result<()> {
-    let mut entries = match fs::read_to_string(path) {
-        Ok(text) => history::parse(&text),
+    let mut entries = match fs::read(path) {
+        Ok(data) => {
+            let text = String::from_utf8_lossy(&data);
+            if history::is_damaged(&text) {
+                // Lines that cannot be read get lost below, so the file is kept.
+                let copy = path.with_extension("damaged");
+                eprintln!("{} is damaged, keeping a copy in {}", path.display(), copy.display());
+                replace(&copy, &data)?;
+                replace(path, history::format(&history::parse(&text)).as_bytes())?;
+            }
+            history::parse(&text)
+        }
         Err(e) if e.kind() == io::ErrorKind::NotFound => Vec::new(),
         Err(e) => return Err(e),
     };
@@ -111,23 +121,6 @@ fn replace(path: &Path, data: &[u8]) -> io::Result<()> {
         fs::rename(&new, path)
     };
     write().map_err(|e| io::Error::new(e.kind(), format!("{}: {e}", path.display())))
-}
-
-/// The local date.
-fn today() -> io::Result<Date> {
-    // SAFETY: both calls only access the given values, and tm may be all zero.
-    let tm = unsafe {
-        let now = libc::time(std::ptr::null_mut());
-        let mut tm: libc::tm = std::mem::zeroed();
-        if libc::localtime_r(&now, &mut tm).is_null() {
-            return Err(io::Error::last_os_error());
-        }
-        tm
-    };
-    u16::try_from(tm.tm_year + 1900)
-        .ok()
-        .and_then(|year| Date::new(year, tm.tm_mon as u8 + 1, tm.tm_mday as u8))
-        .ok_or_else(|| io::Error::other("the system date is invalid"))
 }
 
 #[cfg(test)]
@@ -171,12 +164,13 @@ mod tests {
             update_history(&path, &snapshot, day(d)).unwrap();
         }
         assert_eq!(history::parse(&fs::read_to_string(&path).unwrap()).len(), 2);
+        let mut damaged = fs::read(&path).unwrap();
+        damaged.extend(b"\xff\0broken");
+        fs::write(&path, &damaged).unwrap();
+        update_history(&path, &snapshot, day(31)).unwrap();
+        assert_eq!(history::parse(&fs::read_to_string(&path).unwrap()).len(), 2);
+        assert_eq!(fs::read(dir.join("history.damaged")).unwrap(), damaged);
         assert_eq!(fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o644);
         fs::remove_dir_all(dir).unwrap();
-    }
-
-    #[test]
-    fn knows_the_date() {
-        assert!(today().unwrap().year >= 2026);
     }
 }

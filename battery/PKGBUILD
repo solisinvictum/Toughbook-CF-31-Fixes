@@ -1,0 +1,49 @@
+# Maintainer: solisinvictum <94938946+solisinvictum@users.noreply.github.com>
+
+pkgname=cf31-battery
+pkgver=1.0.0
+pkgrel=1
+_commit=d457bd6c98c1e2195d21ab98c08d62ca82a68f46
+pkgdesc="Battery age, wear and charge cycles for the Panasonic Toughbook CF-31"
+arch=('x86_64')
+url="https://github.com/solisinvictum/Toughbook-CF-31-Fixes"
+license=('GPL-3.0-only')
+# The graphics and window system libraries are loaded at runtime.
+depends=('glibc' 'hicolor-icon-theme' 'libgcc' 'libglvnd' 'libx11' 'libxcursor' 'libxi' 'libxkbcommon'
+         'libxkbcommon-x11' 'systemd' 'wayland')
+makedepends=('cargo' 'git')
+install=$pkgname.install
+source=("$pkgname::git+$url.git#commit=$_commit")
+sha256sums=('SKIP')
+
+# Keeps the paths of the build machine out of the binaries.
+_flags() {
+  export CARGO_TARGET_DIR=target
+  export RUSTFLAGS+=" --remap-path-prefix=$srcdir=/src --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/cargo"
+}
+
+prepare() {
+  cd "$pkgname/battery"
+  cargo fetch --locked --target "$CARCH-unknown-linux-gnu"
+}
+
+build() {
+  cd "$pkgname/battery"
+  _flags
+  cargo build --frozen --release
+}
+
+check() {
+  cd "$pkgname/battery"
+  _flags
+  cargo test --frozen --release
+}
+
+package() {
+  cd "$pkgname/battery"
+  install -Dm755 target/release/cf31-battery target/release/cf31-battery-gui -t "$pkgdir/usr/bin"
+  install -Dm755 target/release/cf31-battery-service "$pkgdir/usr/lib/$pkgname/service"
+  install -Dm644 data/cf31-battery.service -t "$pkgdir/usr/lib/systemd/system"
+  install -Dm644 data/cf31-battery.desktop -t "$pkgdir/usr/share/applications"
+  install -Dm644 data/cf31-battery.svg -t "$pkgdir/usr/share/icons/hicolor/scalable/apps"
+}

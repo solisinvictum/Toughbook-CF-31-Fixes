@@ -1,0 +1,15 @@
+[package]
+name = "cf31-battery"
+description = "Shows the battery data of the Panasonic Toughbook CF-31"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+cf31-battery-core = { path = "../core" }
+serde_json = { version = "1", features = ["preserve_order"] }
+
+[lints]
+workspace = true

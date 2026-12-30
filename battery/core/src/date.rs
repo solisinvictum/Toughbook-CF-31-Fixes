@@ -1,6 +1,7 @@
 //! Calendar dates, only as much as the battery needs.
 
 use std::fmt;
+use std::io;
 use std::str::FromStr;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -21,6 +22,23 @@ impl Date {
             _ => return None,
         };
         (1..=days).contains(&day).then_some(Self { year, month, day })
+    }
+
+    /// The local date.
+    pub fn today() -> io::Result<Self> {
+        // SAFETY: both calls only access the given values, and tm may be all zero.
+        let tm = unsafe {
+            let now = libc::time(std::ptr::null_mut());
+            let mut tm: libc::tm = std::mem::zeroed();
+            if libc::localtime_r(&now, &mut tm).is_null() {
+                return Err(io::Error::last_os_error());
+            }
+            tm
+        };
+        u16::try_from(tm.tm_year + 1900)
+            .ok()
+            .and_then(|year| Self::new(year, tm.tm_mon as u8 + 1, tm.tm_mday as u8))
+            .ok_or_else(|| io::Error::other("the system date is invalid"))
     }
 
     /// Format of the Smart Battery specification.
@@ -71,6 +89,11 @@ mod tests {
         assert!("2023-02-29".parse::<Date>().is_err());
         assert!("2024-02-29".parse::<Date>().is_ok());
         assert!("2024-02".parse::<Date>().is_err());
+    }
+
+    #[test]
+    fn knows_today() {
+        assert!(Date::today().unwrap().year >= 2026);
     }
 
     #[test]

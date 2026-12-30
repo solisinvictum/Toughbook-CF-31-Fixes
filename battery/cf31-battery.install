@@ -1,0 +1,16 @@
+post_install() {
+  systemctl enable --now cf31-battery.service || true
+}
+
+post_upgrade() {
+  systemctl daemon-reload || true
+  systemctl try-restart cf31-battery.service || true
+}
+
+pre_remove() {
+  systemctl disable --now cf31-battery.service || true
+}
+
+post_remove() {
+  echo "The history stays in /var/lib/cf31-battery."
+}

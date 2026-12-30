@@ -4,10 +4,15 @@
 pub mod battery;
 pub mod date;
 pub mod history;
+pub mod lang;
+pub mod reading;
+pub mod report;
 
 pub use battery::{Battery, Charge, Snapshot, Unit};
 pub use date::Date;
 pub use history::Entry;
+pub use lang::Lang;
+pub use reading::{Problem, Reading};
 
 /// The registers the service copies. Everything about the batteries is in here.
 pub const REGISTERS: usize = 0x80;

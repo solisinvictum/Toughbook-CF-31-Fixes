@@ -9,7 +9,6 @@ repository.workspace = true
 
 [dependencies]
 cf31-battery-core = { path = "../core" }
-libc = "0.2"
 
 [lints]
 workspace = true

@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=CF-31 Battery
+GenericName=Battery Information
+GenericName[de]=Akku-Informationen
+Comment=Age, wear and charge cycles of the battery of the Panasonic Toughbook CF-31
+Comment[de]=Alter, Verschleiß und Ladezyklen des Akkus im Panasonic Toughbook CF-31
+Exec=cf31-battery-gui
+Icon=cf31-battery
+Terminal=false
+Categories=System;Monitor;
+Keywords=battery;health;cycles;capacity;
+Keywords[de]=Akku;Batterie;Zustand;Ladezyklen;Kapazität;
+StartupWMClass=cf31-battery
