@@ -83,7 +83,10 @@ def write(name, text):
 
 def raw(name):
     path = ROOT / name
-    return path.read_text() if path.exists() else None
+    try:
+        return path.read_text() if path.exists() else None
+    except UnicodeDecodeError as e:
+        raise Error(f"/{name} is not a text file: {e}") from e
 
 
 def run(*command):
@@ -123,6 +126,14 @@ def running_kernel():
     return read(f"usr/lib/modules/{os.uname().release}/pkgbase")
 
 
+def snapshot_running():
+    """Snapper or Timeshift, also if the boot parameters only name a subvolume ID."""
+    mounts = [m.split() for m in (read("proc/self/mountinfo") or "").splitlines()]
+    roots = [m[3] for m in mounts if len(m) > 4 and m[4] == "/"]
+    text = " ".join([read("proc/cmdline") or "", *roots])
+    return ".snapshots" in text or "timeshift-btrfs" in text
+
+
 def limine_config(text, params):
     """Tunes one kernel only, the others keep their parameters as a fallback."""
     plain = without_block(text)
@@ -142,7 +153,7 @@ def limine_config(text, params):
     current = (read("proc/cmdline") or "").split()
     if not any(p.startswith("root=") for p in current):
         raise Error("no root= in /proc/cmdline")
-    if any(".snapshots" in p for p in current):
+    if snapshot_running():
         raise Error("a snapshot is running, boot the normal system first")
     once = [p for p in current if ONE_TIME.fullmatch(p)]
     if once:
@@ -237,14 +248,21 @@ def set_udev(parts):
         print("  no Intel GPU found, GPU part skipped")
     if new == old:
         print(f"  /{UDEV_RULE} unchanged")
+        if new:  # the clock or the scheduler may have been changed by hand
+            trigger_udev()
         return
     write(UDEV_RULE, new)
     print(f"  /{UDEV_RULE} {'written' if new else 'removed'}")
     if "gpu" not in parts and "gt_min_freq_mhz" in (old or "") and gpu():
         (gpu() / "gt_min_freq_mhz").write_text(gpu_clock("RPn"))
+    trigger_udev()
+
+
+def trigger_udev():
     run("udevadm", "control", "--reload")
-    run("udevadm", "trigger", "--action=change", "--subsystem-match=block")
-    run("udevadm", "trigger", "--action=change", "--subsystem-match=drm")
+    for subsystem in ("block", "drm"):
+        run("udevadm", "trigger", "--settle", "--action=change",
+            f"--subsystem-match={subsystem}")
 
 
 # Firefox
@@ -256,6 +274,7 @@ def firefox_policy(text, enable):
         data = json.loads(text) if text else {}
         policies = data.setdefault("policies", {})
         prefs = policies.setdefault("Preferences", {})
+        before = len(prefs)
         for name, value in FIREFOX_PREFS.items():
             ours = {"Value": value, "Status": "default"}
             if enable:
@@ -264,6 +283,8 @@ def firefox_policy(text, enable):
                 del prefs[name]
     except (ValueError, AttributeError, TypeError) as e:
         raise Error(f"/{FIREFOX_POLICY} is not a valid policy file: {e}") from e
+    if not enable and len(prefs) == before:
+        return text  # nothing of ours in it
     if not prefs:
         del policies["Preferences"]
     if not policies:
@@ -303,7 +324,12 @@ def configure(parts):
             step()
         except (Error, OSError) as e:
             if parts:
-                raise
+                if name == "Kernel parameters":  # nothing has been changed yet
+                    raise
+                raise Error(
+                    f"{name}: {e}. The steps before are already set up, "
+                    "run apply again or undo"
+                ) from e
             # undo takes back as much as possible
             print(f"  failed: {e}", file=sys.stderr)
             failed.append(name)
@@ -327,12 +353,15 @@ def status():
             disks.append((queue.parent.name, active[1] if active else "?"))
     text = ", ".join(f"{d}: {s}" for d, s in disks) or "no SATA SSD"
     rows.append(("ssd", any(s == "none" for _, s in disks), text))
+    text = "H.264 on the GPU, no AV1 and VP9"
     try:
         prefs = json.loads(raw(FIREFOX_POLICY) or "{}")["policies"]["Preferences"]
         active = all(prefs[n]["Value"] == v for n, v in FIREFOX_PREFS.items())
     except (ValueError, KeyError, TypeError):
         active = False
-    rows.append(("firefox", active, "H.264 on the GPU, no AV1 and VP9"))
+    except (Error, OSError) as e:
+        active, text = False, f"unknown: {e}"
+    rows.append(("firefox", active, text))
     for name, active, text in rows:
         print(f"{name:12} {'active' if active else 'off':7} {text}")
 
@@ -356,6 +385,8 @@ def main():
         raise Error(f"this is not a CF-31 but: {model} (--force runs it anyway)")
     if os.geteuid() != 0:
         raise Error("please run with sudo")
+    # sudo may keep the PATH of the user, root must not run programs from there.
+    os.environ["PATH"] = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
     skip = args.skip if args.command == "apply" else PARTS
     configure([p for p in PARTS if p not in skip])
 

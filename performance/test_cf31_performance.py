@@ -86,7 +86,8 @@ class Test(unittest.TestCase):
         self.commands.clear()
         perf.configure(perf.PARTS)
         self.assertEqual(self.get(perf.LIMINE), text)
-        self.assertEqual(self.commands, [])
+        # Only what may have been changed by hand is set again.
+        self.assertEqual({c[0] for c in self.commands}, {"udevadm"})
 
     def test_skip_takes_a_part_back(self):
         self.put(perf.LIMINE, LIMINE)
@@ -121,6 +122,33 @@ class Test(unittest.TestCase):
             self.assertEqual(self.get(perf.LIMINE), LIMINE)
             self.assertIsNone(self.get(perf.UDEV_RULE))
             self.assertIsNone(self.get(perf.FIREFOX_POLICY))
+
+    def test_recognizes_a_snapshot_by_its_mount(self):
+        self.put(perf.LIMINE, LIMINE)
+        self.put("proc/cmdline", "root=UUID=1 rw rootflags=subvolid=258")
+        mount = "30 1 0:26 {} / rw,relatime shared:1 - btrfs /dev/sda2 rw\n"
+        for root in ("/@/.snapshots/3/snapshot", "/timeshift-btrfs/snapshots/1/@"):
+            self.put("proc/self/mountinfo", mount.format(root))
+            with self.assertRaises(perf.Error):
+                perf.configure(perf.PARTS)
+            self.assertEqual(self.get(perf.LIMINE), LIMINE)
+        self.put("proc/self/mountinfo", mount.format("/@"))
+        perf.configure(perf.PARTS)
+
+    def test_undo_keeps_a_foreign_empty_policy(self):
+        self.put(perf.LIMINE, LIMINE)
+        for text in ("{}", '{"policies": {}}'):
+            self.put(perf.FIREFOX_POLICY, text)
+            perf.configure([])
+            self.assertEqual(self.get(perf.FIREFOX_POLICY), text)
+
+    def test_status_survives_an_unreadable_policy(self):
+        for error in (PermissionError("denied"), perf.Error("not text")):
+            with mock.patch.object(perf, "raw", side_effect=error):
+                perf.status()
+        (self.root / perf.FIREFOX_POLICY).parent.mkdir(parents=True)
+        (self.root / perf.FIREFOX_POLICY).write_bytes(b"\xff\xfe")
+        perf.status()
 
     def test_refuses_another_kernel_but_undo_works(self):
         self.put(perf.LIMINE, LIMINE)

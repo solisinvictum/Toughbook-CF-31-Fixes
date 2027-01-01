@@ -17,7 +17,7 @@ Then reboot. It only needs Python 3, no extra packages.
 | Command | Purpose |
 |---|---|
 | `sudo ./cf31-performance.py apply` | Set everything up |
-| `sudo ./cf31-performance.py apply --skip mitigations thermal` | Set up everything except these parts. Parts that were active before are taken back |
+| `sudo ./cf31-performance.py apply --skip mitigations thermal` | Set up everything except these parts. Parts that the script set up before are taken back, parameters you added to the GRUB configuration yourself stay |
 | `./cf31-performance.py status` | Show what is active right now |
 | `sudo ./cf31-performance.py undo` | Take everything back, then reboot |
 
@@ -75,7 +75,7 @@ With Limine the script copies the current boot parameters into its own entry. If
 |---|---|
 | `/etc/default/limine` or `/etc/default/grub` | Marked block with the kernel parameters |
 | `/etc/udev/rules.d/61-cf31-performance.rules` | GPU clock and SSD scheduler |
-| `/etc/firefox/policies/policies.json` | Firefox settings. Other policies in the file are kept, settings you already made for these four preferences are not overwritten |
+| `/etc/firefox/policies/policies.json` | Firefox settings. Other policies in the file are kept, settings you already made for these four preferences are not overwritten. Values changed in `about:config` win, `status` does not see them |
 
 If the system does not boot, choose the other kernel in the Limine menu, or remove the parameters in the boot menu editor (key `e` in GRUB and Limine). Then run `undo`.
 
