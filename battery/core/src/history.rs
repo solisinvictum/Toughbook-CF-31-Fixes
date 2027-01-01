@@ -42,10 +42,16 @@ impl Entry {
     fn parse(line: &str) -> Option<Self> {
         let f: Vec<&str> = line.split(',').collect();
         let [date, model, made, serial, cycles, full, design, unit] = f[..] else { return None };
+        let date: Date = date.parse().ok()?;
+        let made: Option<Date> = if made.is_empty() { None } else { Some(made.parse().ok()?) };
+        // The same rule as for new entries.
+        if made.is_some_and(|made| date < made) {
+            return None;
+        }
         Some(Self {
-            date: date.parse().ok()?,
+            date,
             model: model.to_string(),
-            made: if made.is_empty() { None } else { Some(made.parse().ok()?) },
+            made,
             serial: serial.parse().ok()?,
             cycles: if cycles.is_empty() { None } else { Some(cycles.parse().ok()?) },
             full: full.parse().ok()?,
@@ -77,9 +83,9 @@ pub fn parse(text: &str) -> Vec<Entry> {
     text.lines().filter_map(Entry::parse).collect()
 }
 
-/// Whether `parse` would skip anything but the header.
+/// Whether `parse` would skip anything but the header and blank lines.
 pub fn is_damaged(text: &str) -> bool {
-    text.lines().any(|l| l != HEADER && Entry::parse(l).is_none())
+    text.lines().any(|l| l != HEADER && !l.trim().is_empty() && Entry::parse(l).is_none())
 }
 
 pub fn format(entries: &[Entry]) -> String {
@@ -106,11 +112,12 @@ pub fn record(entries: &mut Vec<Entry>, new: Entry) -> bool {
     }
 }
 
-/// The entries of one battery at which cycles or capacity changed. The entries are sorted by date.
+/// The entries of one battery at which cycles or capacities changed. The entries are sorted by date.
 pub fn changes<'a>(entries: &'a [Entry], of: &Entry) -> Vec<&'a Entry> {
+    let values = |e: &Entry| (e.cycles, e.full, e.design, e.unit);
     let mut changes: Vec<&Entry> = Vec::new();
     for entry in entries.iter().filter(|e| e.same_battery(of)) {
-        if changes.last().is_none_or(|l| (l.cycles, l.full) != (entry.cycles, entry.full)) {
+        if changes.last().is_none_or(|l| values(l) != values(entry)) {
             changes.push(entry);
         }
     }
@@ -140,6 +147,11 @@ mod tests {
         assert_eq!(parse(&text), entries);
         assert!(!is_damaged(&text));
         assert!(is_damaged(&format!("{text}2026-12-3")));
+        assert!(!is_damaged(&format!("{text}\n")));
+        // Older than the battery itself.
+        let too_early = "2012-01-01,CF-VZSU46,2024-05-02,250,501,72840,72840,mWh";
+        assert_eq!(parse(too_early), []);
+        assert!(is_damaged(too_early));
         assert_eq!(parse("broken\n2026-12-30,a,b\n"), []);
     }
 
@@ -175,5 +187,7 @@ mod tests {
         other.serial = 7;
         entries.push(other);
         assert_eq!(changes(&entries, &entries[0]), [&entries[0], &entries[2]]);
+        entries[1].design = 70000;
+        assert_eq!(changes(&entries, &entries[0]).len(), 3);
     }
 }

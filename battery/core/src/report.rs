@@ -154,11 +154,15 @@ pub fn wear(l: Lang, entries: &[Entry], of: &Entry) -> Option<String> {
         (Some(a), Some(b)) => format!("{:+}", i32::from(b) - i32::from(a)),
         _ => "?".to_string(),
     };
-    let full = i64::from(last.full) - i64::from(first.full);
-    let sign = if full < 0 { "-" } else { "+" };
-    let full = capacity(l, last.unit, full.unsigned_abs() as u32);
+    // mWh and mAh cannot be compared.
+    let full = if first.unit == last.unit {
+        let sign = if last.full < first.full { "-" } else { "+" };
+        format!("{sign}{}", capacity(l, last.unit, last.full.abs_diff(first.full)))
+    } else {
+        "?".to_string()
+    };
     Some(format!(
-        "{} {}: {} {cycles}, {} {sign}{full}",
+        "{} {}: {} {cycles}, {} {full}",
         l.t("Seit", "Since"),
         l.date(first.date),
         l.t("Ladezyklen", "charge cycles"),
@@ -218,6 +222,9 @@ pub fn text(l: Lang, reading: &Reading, today: Option<Date>) -> String {
         text += &format!("{}\n\n", no_battery(l));
     }
     text += &format!("{}\n", read_ago(l, reading.age));
+    if reading.is_old() {
+        text += &format!("{}\n", old_data(l));
+    }
     text
 }
 
@@ -259,6 +266,14 @@ mod tests {
     }
 
     #[test]
+    fn warns_about_old_data() {
+        let mut reading = reading();
+        assert!(!text(Lang::En, &reading, None).contains("out of date"));
+        reading.age = Duration::from_secs(3600);
+        assert!(text(Lang::En, &reading, None).contains("out of date"));
+    }
+
+    #[test]
     fn describes_the_age() {
         let age = |a: &str, b: &str| age(Lang::En, a.parse().unwrap(), b.parse().unwrap());
         assert_eq!(age("2024-05-02", "2025-06-02").as_deref(), Some("1 year and 1 month"));
@@ -280,6 +295,12 @@ mod tests {
         assert_eq!(
             wear(Lang::En, &entries, &entries[0]).as_deref(),
             Some("Since 2026-12-30: charge cycles +11, full capacity -0.84 Wh")
+        );
+        let mut mixed = entries.clone();
+        mixed[1].unit = Unit::Charge;
+        assert_eq!(
+            wear(Lang::En, &mixed, &mixed[0]).as_deref(),
+            Some("Since 2026-12-30: charge cycles +11, full capacity ?")
         );
         let rows = history_rows(Lang::De, &entries, &entries[0]);
         assert_eq!((rows.len(), rows[1].full.as_str(), rows[1].health.as_str()), (2, "72,00 Wh", "98 %"));

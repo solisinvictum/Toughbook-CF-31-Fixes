@@ -40,7 +40,7 @@ fn main() -> ExitCode {
     let options = match Options::parse(std::env::args().skip(1)) {
         Ok(options) => options,
         Err(arg) => {
-            eprintln!("{} {arg}\n\n{}", l.t("Ungültig:", "Invalid:"), help(l));
+            complain(&format!("{} {arg}\n\n{}", l.t("Ungültig:", "Invalid:"), help(l)));
             return ExitCode::from(2);
         }
     };
@@ -50,10 +50,15 @@ fn main() -> ExitCode {
         // For example: cf31-battery | head -1
         Err(e) if e.kind() == io::ErrorKind::BrokenPipe => ExitCode::SUCCESS,
         Err(e) => {
-            eprintln!("{e}");
+            complain(&e.to_string());
             ExitCode::FAILURE
         }
     }
+}
+
+/// Unlike `eprintln!` this does not panic when nobody reads the errors.
+fn complain(text: &str) {
+    let _ = writeln!(io::stderr(), "{text}");
 }
 
 fn help(l: Lang) -> &'static str {
@@ -120,17 +125,17 @@ fn show(l: Lang, as_json: bool, out: &mut impl Write) -> io::Result<bool> {
     let reading = match Reading::load() {
         Ok(reading) => reading,
         Err(problem) => {
-            eprintln!("{}", problem.text(l));
+            complain(&problem.text(l));
             return Ok(false);
         }
     };
     if as_json {
         writeln!(out, "{}", reading_json(&reading))?;
+        if reading.is_old() {
+            complain(report::old_data(l));
+        }
     } else {
         write!(out, "{}", report::text(l, &reading, Date::today().ok()))?;
-    }
-    if reading.is_old() {
-        eprintln!("{}", report::old_data(l));
     }
     Ok(true)
 }
@@ -140,10 +145,10 @@ fn show_history(l: Lang, as_json: bool, out: &mut impl Write) -> io::Result<bool
     if as_json {
         let list: Vec<Value> = entries.iter().map(entry_json).collect();
         writeln!(out, "{}", Value::from(list))?;
-        return Ok(true);
+        return Ok(!entries.is_empty());
     }
     if entries.is_empty() {
-        eprintln!("{}", l.t("Es gibt noch keinen Verlauf.", "There is no history yet."));
+        complain(l.t("Es gibt noch keinen Verlauf.", "There is no history yet."));
         return Ok(false);
     }
     let mut batteries: Vec<&Entry> = Vec::new();

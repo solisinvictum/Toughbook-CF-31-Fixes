@@ -64,6 +64,10 @@ impl FromStr for Date {
     type Err = ();
 
     fn from_str(text: &str) -> Result<Self, ()> {
+        // Parsing the numbers alone would accept a plus sign.
+        if !text.bytes().all(|b| b.is_ascii_digit() || b == b'-') {
+            return Err(());
+        }
         let mut parts = text.splitn(3, '-');
         let mut next = || parts.next().and_then(|p| p.parse::<u16>().ok()).ok_or(());
         let (year, month, day) = (next()?, next()?, next()?);
@@ -89,6 +93,7 @@ mod tests {
         assert!("2023-02-29".parse::<Date>().is_err());
         assert!("2024-02-29".parse::<Date>().is_ok());
         assert!("2024-02".parse::<Date>().is_err());
+        assert!("2024-+5-02".parse::<Date>().is_err());
     }
 
     #[test]
