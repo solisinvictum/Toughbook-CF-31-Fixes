@@ -14,7 +14,7 @@ The slider also allows the values in between. The sizes in the table need no rou
 
 - Preview of the text size before you apply a scale
 - A new scale is taken back after 15 seconds unless you confirm it
-- Font smoothing: greyscale or subpixel, with adjustable hinting
+- Font smoothing: greyscale or subpixel, with adjustable hinting. `System default` brings back your earlier KDE and GTK settings
 - A message if KDE changes the touchscreen calibration while scaling
 - English and German, following the system language
 

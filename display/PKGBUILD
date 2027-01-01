@@ -11,6 +11,7 @@ license=('GPL-3.0-only')
 # The graphics and window system libraries are loaded at runtime.
 depends=('fontconfig' 'glib2' 'glibc' 'hicolor-icon-theme' 'kconfig' 'kwin' 'libgcc' 'libglvnd' 'libkscreen' 'libx11'
          'libxcursor' 'libxi' 'libxkbcommon' 'libxkbcommon-x11' 'polkit' 'qt6-base' 'systemd' 'wayland')
+optdepends=('dconf: bring back earlier GTK font settings')
 makedepends=('cargo' 'git')
 install=$pkgname.install
 backup=('etc/xdg/plasma-workspace/env/cf31-display.sh')

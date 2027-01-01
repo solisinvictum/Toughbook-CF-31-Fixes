@@ -32,10 +32,12 @@ fn lock() -> io::Result<File> {
     Ok(file)
 }
 
+/// Also on the disk, so that an old copy does not return after a power loss.
 fn remove(path: &Path) -> io::Result<()> {
     match fs::remove_file(path) {
-        Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
-        _ => Ok(()),
+        Ok(()) => path.parent().map_or(Ok(()), |p| File::open(p)?.sync_all()),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(e),
     }
 }
 

@@ -6,11 +6,15 @@ mod fonts;
 mod lang;
 mod screen;
 mod sharp;
+mod signals;
 mod touch;
 
 use eframe::egui;
 
 fn main() -> eframe::Result {
+    if let Err(e) = signals::watch() {
+        eprintln!("{e}");
+    }
     let options = eframe::NativeOptions {
         renderer: eframe::Renderer::Glow,
         viewport: egui::ViewportBuilder::default()

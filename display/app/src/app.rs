@@ -12,6 +12,7 @@ use crate::fonts::{self, Fonts, Hinting, Smoothing};
 use crate::lang::Lang;
 use crate::screen::{self, Scale, Screen};
 use crate::sharp::{self, Failure};
+use crate::signals;
 use crate::touch;
 
 const ACCENT: Color32 = Color32::from_rgb(0x2f, 0x8f, 0xe0);
@@ -47,6 +48,10 @@ pub struct App {
     calibration: Option<touch::Calibrations>,
     /// KWin has lost the calibration after a change.
     recalibrate: bool,
+    /// The values that replaced it, until the user calibrates again.
+    calibration_lost: Option<touch::Calibrations>,
+    /// The calibration app is open, sends when it ends.
+    calibrating: Option<Receiver<()>>,
 }
 
 impl App {
@@ -79,6 +84,8 @@ impl App {
             note: None,
             calibration: None,
             recalibrate: false,
+            calibration_lost: None,
+            calibrating: None,
         }
     }
 
@@ -107,11 +114,12 @@ impl App {
         result.is_ok()
     }
 
-    fn apply(&mut self) {
+    fn apply(&mut self, ui: &Ui) {
         self.note = None;
         let Ok(before) = self.screen.clone() else {
             return;
         };
+        signals::set_trial(Some(before.clone()));
         let applied = self.set_scale(&before, self.wanted);
         // A failed change may be applied partly, so it is taken back at once.
         let wait = if applied { CONFIRM } else { Duration::ZERO };
@@ -119,6 +127,8 @@ impl App {
             before,
             until: Instant::now() + wait,
         });
+        // The countdown starts with the next frame.
+        ui.ctx().request_repaint();
     }
 
     fn take_back(&mut self) {
@@ -132,6 +142,7 @@ impl App {
             }
         } else {
             self.trial = None;
+            signals::set_trial(None);
             self.wanted = before.scale;
             let text = self.lang.t(
                 "Die vorherige Skalierung gilt wieder.",
@@ -206,14 +217,43 @@ impl App {
                 ))
                 .color(BAD),
             );
+            let button = Button::new(l.t("Touchscreen kalibrieren", "Calibrate the touchscreen"));
             if std::path::Path::new(TOUCH_APP).exists()
-                && ui
-                    .button(l.t("Touchscreen kalibrieren", "Calibrate the touchscreen"))
-                    .clicked()
-                && let Err(e) = std::process::Command::new(TOUCH_APP).spawn()
+                && ui.add_enabled(self.calibrating.is_none(), button).clicked()
             {
-                self.say(false, e.to_string());
+                self.calibrate(ui);
             }
+        }
+    }
+
+    fn calibrate(&mut self, ui: &Ui) {
+        let mut child = match std::process::Command::new(TOUCH_APP).spawn() {
+            Ok(child) => child,
+            Err(e) => return self.say(false, e.to_string()),
+        };
+        // To see later whether the user has really calibrated.
+        self.calibration_lost = touch::calibrations();
+        let (sender, receiver) = channel();
+        self.calibrating = Some(receiver);
+        let ctx = ui.ctx().clone();
+        std::thread::spawn(move || {
+            let _ = child.wait();
+            let _ = sender.send(());
+            ctx.request_repaint();
+        });
+    }
+
+    fn poll_calibration(&mut self) {
+        let Some(receiver) = &self.calibrating else {
+            return;
+        };
+        if receiver.try_recv() == Err(TryRecvError::Empty) {
+            return;
+        }
+        self.calibrating = None;
+        let now = touch::calibrations();
+        if now.is_some() && now != self.calibration_lost {
+            self.recalibrate = false;
         }
     }
 
@@ -254,6 +294,7 @@ impl App {
         match keep {
             Some(true) => {
                 self.trial = None;
+                signals::set_trial(None);
                 self.say(true, l.t("Gespeichert.", "Saved."));
             }
             Some(false) => self.take_back(),
@@ -310,7 +351,7 @@ impl App {
             .fill(ACCENT)
             .min_size(vec2(200.0, 44.0));
         if ui.add_enabled(self.wanted != screen.scale, apply).clicked() {
-            self.apply();
+            self.apply(ui);
         }
     }
 
@@ -396,6 +437,7 @@ impl App {
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
         self.poll_switch();
+        self.poll_calibration();
         // A fixed place, so that a message does not move the buttons.
         egui::Panel::bottom("note")
             .min_size(48.0)

@@ -230,6 +230,7 @@ name = "cf31-display"
 version = "1.0.0"
 dependencies = [
  "eframe",
+ "libc",
  "serde_json",
 ]
 

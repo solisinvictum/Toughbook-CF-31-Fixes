@@ -84,14 +84,17 @@ pub fn set(screen: &Screen, scale: Scale) -> Result<(), String> {
     run(TOOL, &[&setting])?;
     let mut last = Err(String::new());
     for _ in 0..10 {
-        last = read().map(|s| s.scale);
-        if last == Ok(scale) {
+        last = read();
+        if last
+            .as_ref()
+            .is_ok_and(|s| s.name == screen.name && s.scale == scale)
+        {
             return Ok(());
         }
         sleep(Duration::from_millis(100));
     }
     Err(match last {
-        Ok(other) => format!("KWin: {:.1} %", other.percent()),
+        Ok(other) => format!("KWin: {} {:.1} %", other.name, other.scale.percent()),
         Err(e) => e,
     })
 }
