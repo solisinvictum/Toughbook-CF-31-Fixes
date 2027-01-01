@@ -2,8 +2,8 @@
 
 pkgname=cf31-display
 pkgver=1.0.0
-pkgrel=1
-_commit=d457bd6c98c1e2195d21ab98c08d62ca82a68f46
+pkgrel=2
+_commit=3dbd9caa5aeefdc630dd0202c489325e86c63a22
 pkgdesc="Scales below 100 % with sharp text for the Panasonic Toughbook CF-31"
 arch=('x86_64')
 url="https://github.com/solisinvictum/Toughbook-CF-31-Fixes"
